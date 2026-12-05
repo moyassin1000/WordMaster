@@ -174,7 +174,7 @@ class _LearningHomeState extends State<LearningHome>{
       ListTile(title:Text(tr('نسخ احتياطي محلي واستعادة','Local backup & restore')),onTap:localBackup),
       ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup and automatic sync require configuration and explicit opt-in. Optional self-hosted AI is disabled unless configured; when enabled the submitted prompt goes to that server. No analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.8.0 · Build 10'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.9.0 · Build 11'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }
@@ -208,7 +208,7 @@ class _QuizPageState extends State<QuizPage>{
     final i=sequence[pos],w=words[i],foreign=w.inLang(s.lang);result=null;input.clear();
     final reverse=widget.mode=='reverse',type=widget.mode=='type'||widget.mode=='order';
     expected=reverse||type?foreign:w.ar;prompt=reverse||type?w.ar:foreign;
-    final others=availableWords(s.lang).where((j)=>j!=i).map((j)=>reverse?words[j].inLang(s.lang):words[j].ar).where((x)=>x!=expected).toSet().toList()..shuffle();
+    final others=quizDistractors(i,s.lang,reverse:reverse)..shuffle();
     options=[expected,...others.take(3)]..shuffle();
     if(widget.mode=='truth'){final candidate=pos.isEven?expected:others.first;prompt='$foreign = $candidate';expected=candidate==expected?'true':'false';options=['true','false'];}
     if(widget.mode=='order'){final letters=foreign.runes.map(String.fromCharCode).toList()..shuffle();prompt='${w.ar}\n${letters.join(' ')}';}

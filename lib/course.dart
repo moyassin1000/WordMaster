@@ -29,6 +29,24 @@ MiniLesson("C2","Ambiguity and scope","الغموض ونطاق المعنى","Th
 MiniLesson("C2","Rhetorical contrast","المقابلة البلاغية","Parallel structures and precise contrast can make complex arguments easier to follow.","تساعد التراكيب المتوازية والمقابلة الدقيقة على توضيح الحجج المعقدة.","The issue is not whether change is possible, but whether it is sustainable.","Choose the most parallel structure.",["The goal is not to replace teachers but to support them.","The goal is not replacing teachers but to support.","The goal is not teachers but supporting."],0,"Both parts use parallel to-infinitive structures."),
 ];
 
+const additionalLessons=<String,List<MiniLesson>>{
+"fr-FR":<MiniLesson>[
+MiniLesson("A1","Être","فعل être","Use je suis, tu es, il/elle est, nous sommes, vous êtes, ils/elles sont.","تصريف être: je suis، tu es، il/elle est، nous sommes، vous êtes، ils/elles sont.","Je suis étudiant. Elle est ici.","Nous ___ prêts.",["suis","sommes","sont"],1,"Nous takes sommes."),
+MiniLesson("A1","Articles","أدوات التعريف","Use un or une for an unspecified singular noun, le/la for a specified noun; les is plural.","نستخدم un أو une للمفرد غير المحدد، le أو la للمحدد، وles للجمع.","Un livre. Une table. Les livres.","___ table est grande.",["Le","La","Les"],1,"Table is feminine singular."),
+MiniLesson("A1","Avoir","فعل avoir","Avoir expresses possession; j’ai, tu as, il/elle a, nous avons, vous avez, ils/elles ont.","يعبّر avoir عن الملكية. من تصريفاته j’ai وtu as وil a وnous avons.","J’ai un livre. Vous avez un billet.","Ils ___ un chien.",["a","avons","ont"],2,"Ils takes ont."),
+],
+"de-DE":<MiniLesson>[
+MiniLesson("A1","Sein","فعل sein","Ich bin, du bist, er/sie/es ist, wir sind, ihr seid, sie/Sie sind.","تصريف sein: ich bin، du bist، er/sie/es ist، wir sind، ihr seid، sie/Sie sind.","Ich bin hier. Wir sind müde.","Du ___ hier.",["bin","bist","ist"],1,"Du takes bist."),
+MiniLesson("A1","Articles","أدوات التعريف","In the nominative singular, der is masculine, die feminine, das neuter; learn each noun with its article.","في حالة الرفع للمفرد: der للمذكر، die للمؤنث، das للمحايد. احفظ أداة كل اسم معه.","Der Tisch. Die Tür. Das Buch.","___ Buch ist neu.",["Der","Die","Das"],2,"Buch is neuter."),
+MiniLesson("A1","Verb position","موقع الفعل","In a main declarative clause, the finite verb normally occupies the second constituent position.","في الجملة الخبرية الرئيسية يأتي الفعل المصرف عادةً في الموقع الثاني من عناصر الجملة.","Ich lerne Deutsch. Heute lerne ich Deutsch.","Heute ___ ich Deutsch.",["lerne","lernen","gelernt"],0,"Lerne is the finite verb in second position."),
+],
+"es-ES":<MiniLesson>[
+MiniLesson("A1","Ser","فعل ser","Use ser for identity and many descriptions: soy, eres, es, somos, sois, son.","نستخدم ser للهوية وكثير من الأوصاف: soy، eres، es، somos، sois، son.","Soy estudiante. Ella es médica.","Nosotros ___ amigos.",["soy","somos","son"],1,"Nosotros takes somos."),
+MiniLesson("A1","Gender and articles","الجنس وأدوات التعريف","Use el/la for definite singular nouns and los/las for plural; learn gender with nouns.","نستخدم el أو la للمفرد المحدد، وlos أو las للجمع؛ احفظ جنس الاسم.","El libro. La casa. Las casas.","___ casa es grande.",["El","La","Los"],1,"Casa is feminine singular."),
+MiniLesson("A1","Tener","فعل tener","Tener means to have: tengo, tienes, tiene, tenemos, tenéis, tienen.","يعني tener أن يملك. من تصريفاته tengo وtienes وtiene وtenemos.","Tengo agua. Ella tiene un libro.","Yo ___ una pregunta.",["tengo","tienes","tiene"],0,"Yo takes tengo."),
+],
+};
+List<MiniLesson> lessonsFor(String lang)=>lang=='en-US'?englishLessons:additionalLessons[lang]??const <MiniLesson>[];
 const levels=['A1','A2','B1','B2','C1','C2'];
 class CoursePage extends StatefulWidget{
   final ProgressStore store;final Future<void> Function(String) speak;
@@ -38,14 +56,15 @@ class CoursePage extends StatefulWidget{
 class _CoursePageState extends State<CoursePage>{
   ProgressStore get s=>widget.store;
   String tr(String a,String e)=>s.ui=='ar'?a:e;
-  String lessonKey(int i)=>'en-US:lesson:$i';
+  List<MiniLesson> get lessons=>lessonsFor(s.lang);
+  String lessonKey(int i)=>'${s.lang}:lesson:$i';
   bool passed(int i)=>s.courses.contains(lessonKey(i));
   bool unlocked(String level){
     final ix=levels.indexOf(level);
-    return ix<=0||List.generate(englishLessons.length,(i)=>i).where((i)=>englishLessons[i].level==levels[ix-1]).every(passed);
+    return ix<=0||List.generate(lessons.length,(i)=>i).where((i)=>lessons[i].level==levels[ix-1]).every(passed);
   }
   Future<void> lesson(int i)async{
-    final done=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>LessonPage(lesson:englishLessons[i],arabic:s.ui=='ar',speak:widget.speak)));
+    final done=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>LessonPage(lesson:lessons[i],arabic:s.ui=='ar',speak:widget.speak)));
     if(!mounted||done!=true)return;
     setState((){if(s.courses.add(lessonKey(i)))s.xp+=15;});
     await s.save();
@@ -58,15 +77,15 @@ class _CoursePageState extends State<CoursePage>{
     Text(tr('يقيس كلمات المحتوى الحالي فقط، ولا يحدد مستوى CEFR رسميًا.','Checks the current starter vocabulary only, not official CEFR proficiency.')),
     FilledButton(onPressed:placement,child:Text(tr('ابدأ اختبار المفردات','Start vocabulary check'))),
     const SizedBox(height:18),
-    if(s.lang=='en-US')...[
-      Text(tr('دروس قواعد إنجليزية مصغرة','English grammar mini-lessons'),style:Theme.of(context).textTheme.titleLarge),
-      Text(tr('18 درسًا تمهيديًا عبر A1–C2. ليست دورة كاملة أو شهادة، وتحتاج مراجعة لغوية قبل النشر التجاري.','18 introductory mini-lessons across A1–C2. Not a complete curriculum or certification. Requires editorial review before commercial release.')),
-      for(final level in levels)Card(child:ExpansionTile(title:Text(level),leading:Icon(unlocked(level)?Icons.school_outlined:Icons.lock_outline),
-        subtitle:Text('${List.generate(englishLessons.length,(i)=>i).where((i)=>englishLessons[i].level==level&&passed(i)).length}/3'),
+    if(lessons.isNotEmpty)...[
+      Text(tr('دروس قواعد مصغرة','Grammar mini-lessons'),style:Theme.of(context).textTheme.titleLarge),
+      Text(tr('${lessons.length} درسًا تمهيديًا. ليست دورة كاملة أو شهادة، وتحتاج مراجعة لغوية قبل النشر التجاري.','${lessons.length} introductory mini-lessons. Not a complete curriculum or certification. Requires editorial review before commercial release.')),
+      for(final level in levels.where((level)=>lessons.any((l)=>l.level==level)))Card(child:ExpansionTile(title:Text(level),leading:Icon(unlocked(level)?Icons.school_outlined:Icons.lock_outline),
+        subtitle:Text('${List.generate(lessons.length,(i)=>i).where((i)=>lessons[i].level==level&&passed(i)).length}/3'),
         children:[
           if(!unlocked(level))Padding(padding:const EdgeInsets.all(10),child:Text(tr('أكمل دروس المستوى السابق أولًا','Complete the previous set first'))),
-          for(int i=0;i<englishLessons.length;i++)if(englishLessons[i].level==level)ListTile(
-            enabled:unlocked(level),title:Text(tr(englishLessons[i].arabic,englishLessons[i].title)),
+          for(int i=0;i<lessons.length;i++)if(lessons[i].level==level)ListTile(
+            enabled:unlocked(level),title:Text(tr(lessons[i].arabic,lessons[i].title)),
             trailing:Icon(passed(i)?Icons.check_circle:Icons.chevron_right),onTap:unlocked(level)?()=>lesson(i):null),
         ])),
     ]else Text(tr('الدروس المتقدمة لهذه اللغة غير متاحة بعد. استخدم البطاقات والاختبارات الحالية.','Advanced grammar lessons for this language are not yet available. Use the current flashcards and quizzes.')),
@@ -107,7 +126,7 @@ class _VocabularyCheckState extends State<VocabularyCheck>{
   String get lang=>widget.store.lang;
   String tr(String a,String e)=>widget.store.ui=='ar'?a:e;
   @override void initState(){super.initState();final ids=availableWords(lang)..shuffle();sequence=ids.take(15).toList();prepare();}
-  void prepare(){final w=words[sequence[pos]], other=availableWords(lang).map((i)=>words[i].ar).where((a)=>a!=w.ar).toSet().toList()..shuffle();options=[w.ar,...other.take(3)]..shuffle();correct=null;}
+  void prepare(){final w=words[sequence[pos]], other=quizDistractors(sequence[pos],lang,reverse:false)..shuffle();options=[w.ar,...other.take(3)]..shuffle();correct=null;}
   void answer(String value){if(correct!=null)return;setState((){correct=value==words[sequence[pos]].ar;if(correct!)score++;});}
   void next(){setState((){if(pos+1>=sequence.length){done=true;}else{pos++;prepare();}});}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('اختبار المفردات','Vocabulary check'))),body:ListView(padding:const EdgeInsets.all(20),children:[

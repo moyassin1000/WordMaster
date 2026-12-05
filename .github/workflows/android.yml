@@ -43,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         id: apk_upload
         with:
-          name: WordMaster-V1.8.0-Build10-APK
+          name: WordMaster-V1.9.0-Build11-APK
           path: build/app/outputs/flutter-apk/app-debug.apk
       - name: Build development release bundle
         run: flutter build appbundle --release
@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: WordMaster-V1.8.0-Build10-APK
+          name: WordMaster-V1.9.0-Build11-APK
           path: test-apk
       - name: Publish public test APK only
         env:
@@ -70,10 +70,10 @@ jobs:
           COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          TAG=v1.8.0-build10-test
-          cp test-apk/app-debug.apk WordMaster-V1.8.0-Build10.apk
+          TAG=v1.9.0-build11-test
+          cp test-apk/app-debug.apk WordMaster-V1.9.0-Build11.apk
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Test release already exists; refusing to replace it automatically."
             exit 0
           fi
-          gh release create "$TAG" WordMaster-V1.8.0-Build10.apk --target "$COMMIT" --prerelease --title "WordMaster V1.8.0 Build 10 — Android test APK" --notes "Debug APK for device testing only. No production ads, billing, cloud or AI configured. Not for Play Store publication. AAB build is separate."
+          gh release create "$TAG" WordMaster-V1.9.0-Build11.apk --target "$COMMIT" --prerelease --title "WordMaster V1.9.0 Build 11 — Android test APK" --notes "Debug APK for device testing only. No production ads, billing, cloud or AI configured. Not for Play Store publication. AAB build is separate."
