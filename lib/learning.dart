@@ -13,6 +13,7 @@ import 'collections.dart';
 import 'optional_backend.dart';
 import 'billing.dart';
 import 'cloud_sync.dart';
+import 'course.dart';
 
 class LearningHome extends StatefulWidget{
   final ProgressStore store;
@@ -31,7 +32,7 @@ class _LearningHomeState extends State<LearningHome>{
   void syncChanged(){if(mounted)setState((){});}
   void premiumChanged(){if(mounted)setState(()=>banner=s.ads&&TestAds.ready&&!BillingService.noAds);}
   @override void dispose(){BillingService.active.removeListener(premiumChanged);CloudSync.state.removeListener(syncChanged);tts.stop();search.dispose();super.dispose();}
-  void save(){s.save();NativeFeatures.updateWidget(s);}
+  void save(){s.save().catchError((Object _){notice(tr('تعذر حفظ التقدم','Could not save progress'));});NativeFeatures.updateWidget(s);}
   void notice(String msg){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(msg)));}
   Future<void> speak(String text)async{try{await tts.stop();if(await tts.isLanguageAvailable(lang)!=true){notice(tr('الصوت غير متاح على الجهاز','Voice not available on device'));return;}await tts.setLanguage(lang);await tts.setSpeechRate(s.speed);await tts.speak(text);}catch(_){notice(tr('تعذر النطق','Speech unavailable'));}}
   Future<void> enableAds()async{if(loadingAd)return;setState(()=>loadingAd=true);bool ok=false;try{ok=await TestAds.init();}catch(_){}if(!mounted)return;setState((){banner=ok&&s.ads&&!BillingService.noAds;loadingAd=false;});}
@@ -62,6 +63,7 @@ class _LearningHomeState extends State<LearningHome>{
       ])),
       const SizedBox(height:10),Row(children:[stat('نقاط','XP','${s.xp}'),stat('أيام متتالية','Streak','${s.streak}'),stat('مستوى تدريبي','Level','${1+s.xp~/100}')]),
       heading('كلمة اليوم','Word of the day'),tile(today),heading('التعلم','Learn'),
+      action(Icons.school_outlined,'مسار الدروس واختبار المفردات','Learning path & vocabulary check',()=>openCourse()),
       action(Icons.style_outlined,'متابعة البطاقات','Continue flashcards',()=>go(1)),
       action(Icons.schedule,'مراجعة مستحقة (${due.length})','Due review (${due.length})',()=>chooseDeck(due)),
       action(Icons.quiz_outlined,'اختبار يومي','Daily quiz',()=>quiz('choice',all)),
@@ -136,6 +138,7 @@ class _LearningHomeState extends State<LearningHome>{
   Future<void> openCollections()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>CollectionPage(store:s,onPractice:chooseDeck)));if(mounted)setState((){});}
   Future<void> localBackup()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>LocalBackupPage(store:s)));if(mounted)setState((){});NativeFeatures.updateWidget(s);}
   Future<void> openTool(String mode)async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>LanguageTools(store:s,mode:mode,speak:speak)));if(mounted)setState((){});}
+  Future<void> openCourse()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>CoursePage(store:s,speak:speak)));if(mounted)setState((){});NativeFeatures.updateWidget(s);}
   Future<void> openRemote()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>OptionalTools(store:s,speak:speak)));if(mounted)setState((){});}
   Future<void> openStudio()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>OfflineStudio(store:s,speak:speak)));if(mounted)setState((){});}
   Future<void> account()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>AccountPage(store:s)));if(mounted)setState((){});}
@@ -171,7 +174,7 @@ class _LearningHomeState extends State<LearningHome>{
       ListTile(title:Text(tr('نسخ احتياطي محلي واستعادة','Local backup & restore')),onTap:localBackup),
       ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup and automatic sync require configuration and explicit opt-in. Optional self-hosted AI is disabled unless configured; when enabled the submitted prompt goes to that server. No analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.7.0 · Build 9'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.8.0 · Build 10'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }
