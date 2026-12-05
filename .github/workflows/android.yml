@@ -17,22 +17,11 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Generate Android scaffold if missing
+      - name: Generate Android scaffold and native resources
         run: |
-          if [ ! -d android ]; then
-            flutter create --platforms=android --org com.moyassin1000 --project-name wordmaster --no-pub "$RUNNER_TEMP/wm_scaffold"
-            cp -R "$RUNNER_TEMP/wm_scaffold/android" android
-            python3 - <<'PY'
-          from pathlib import Path
-          p=Path('android/app/src/main/AndroidManifest.xml')
-          s=p.read_text().replace('android:label="wordmaster"','android:label="WordMaster"')
-          s=s.replace('<application','<uses-permission android:name="android.permission.INTERNET" />\n    <application',1)
-          s=s.replace('</application>','<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713" />\n    </application>',1)
-          s=s.replace('</activity>','<intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="com.moyassin1000.wordmaster" android:host="login-callback" /></intent-filter></activity>',1)
-          s=s.replace('<queries>','<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>',1)
-          p.write_text(s)
-          PY
-          fi
+          flutter create --platforms=android --org com.moyassin1000 --project-name wordmaster --no-pub "$RUNNER_TEMP/wm_scaffold"
+          cp -R "$RUNNER_TEMP/wm_scaffold/android" android
+          python3 tools/prepare_android.py
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -41,13 +30,13 @@ jobs:
           WM_URL: ${{ vars.WORDMASTER_SUPABASE_URL }}
           WM_KEY: ${{ vars.WORDMASTER_SUPABASE_PUBLISHABLE_KEY }}
         run: flutter build apk --debug --dart-define=SUPABASE_URL="$WM_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$WM_KEY"
-      - name: Build unsigned release bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordMaster-V1.2.0-Build3-APK
+          path: build/app/outputs/flutter-apk/app-debug.apk
+      - name: Build development release bundle
         run: flutter build appbundle --release
       - uses: actions/upload-artifact@v4
         with:
           name: WordMaster-release-bundle-TEST-NOT-FOR-STORE
           path: build/app/outputs/bundle/release/app-release.aab
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WordMaster-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk

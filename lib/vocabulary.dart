@@ -101,14 +101,18 @@ const words = [
 ];
 const langs={'en-US':'English','fr-FR':'Français','de-DE':'Deutsch','es-ES':'Español'};
 const categories=<String,List<int>>{
-  'Basics':[0,1,5,11,47,48,49,50,51,52,53,54,55],
+  'Basics':[0,1,5,11,46,47,48,49,50,51,52,53,54,55,56],
   'Family':[4,19,24,25,26,27],
   'Travel':[9,10,16,17,21,28,29,30,31,32],
   'Home':[6,18,33,34,35,36],
   'Food':[2,7,14,15,22,23,69,70,71,72],
   'Colors & numbers':[37,38,39,40,41,42,43,44,45],
-  'Health':[56,57,58,59],
-  'Nature':[12,13,60,61,62,63,64,65,66,67,68],
+  'Health':[57,58,59,60],
+  'Nature':[12,13,61,62,63,64,65,66,67,68],
+  'School & work':[3,8,20,73,74],
+  'Shopping':[75,76,77,78],
+  'Feelings & adjectives':[79,80,81,82,83,84],
+  'Verbs':[85,86,87,88,89,90,91,92],
 };
 const phrases=<Word>[
   Word('صباح الخير','Good morning','Bonjour','Guten Morgen','Buenos días'),

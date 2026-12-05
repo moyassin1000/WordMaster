@@ -6,6 +6,7 @@ import 'progress.dart';
 import 'main.dart' show WordMaster;
 import 'ads.dart';
 import 'cloud.dart';
+import 'native_features.dart';
 
 class LearningHome extends StatefulWidget{
   final ProgressStore store;
@@ -20,9 +21,9 @@ class _LearningHomeState extends State<LearningHome>{
   List<int> deck=List.generate(words.length,(i)=>i);
   String tr(String ar,String en)=>s.ui=='ar'?ar:en;
   String get lang=>s.lang;
-  @override void initState(){super.initState();if(!langs.containsKey(s.lang))s.lang='en-US';if(s.ads)enableAds();}
+  @override void initState(){super.initState();if(!langs.containsKey(s.lang))s.lang='en-US';if(s.ads)enableAds();NativeFeatures.updateWidget(s);}
   @override void dispose(){tts.stop();search.dispose();super.dispose();}
-  void save(){s.save();}
+  void save(){s.save();NativeFeatures.updateWidget(s);}
   void notice(String msg){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(msg)));}
   Future<void> speak(String text)async{try{await tts.stop();if(await tts.isLanguageAvailable(lang)!=true){notice(tr('الصوت غير متاح على الجهاز','Voice not available on device'));return;}await tts.setLanguage(lang);await tts.setSpeechRate(s.speed);await tts.speak(text);}catch(_){notice(tr('تعذر النطق','Speech unavailable'));}}
   Future<void> enableAds()async{if(loadingAd)return;setState(()=>loadingAd=true);bool ok=false;try{ok=await TestAds.init();}catch(_){}if(!mounted)return;setState((){banner=ok&&s.ads;loadingAd=false;});}
@@ -37,7 +38,7 @@ class _LearningHomeState extends State<LearningHome>{
   Future<void> quiz(String mode,List<int> pool)async{
     if(pool.isEmpty){notice(tr('لا توجد كلمات','No words'));return;}
     await Navigator.push(context,MaterialPageRoute(builder:(_)=>QuizPage(store:s,mode:mode,pool:pool,speak:speak)));
-    if(mounted)setState((){});
+    if(mounted)setState((){});NativeFeatures.updateWidget(s);
   }
   Widget heading(String a,String e)=>Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(tr(a,e),style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold)));
   Widget tile(int i)=>Card(child:ListTile(title:Text(words[i].inLang(lang)),subtitle:Text(words[i].ar),leading:IconButton(tooltip:tr('نطق','Listen'),icon:const Icon(Icons.volume_up_outlined),onPressed:()=>speak(words[i].inLang(lang))),trailing:IconButton(tooltip:tr('المفضلة','Favorite'),onPressed:()=>favorite(i),icon:Icon(s.favorites.contains(s.key(i))?Icons.favorite:Icons.favorite_border))));
@@ -118,6 +119,21 @@ class _LearningHomeState extends State<LearningHome>{
     ]);
   }
   Future<void> account()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>AccountPage(store:s)));if(mounted)setState((){});}
+  Future<void> reminders()async{
+    final data=await NativeFeatures.reminder();if(!mounted)return;
+    await showModalBottomSheet<void>(context:context,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(tr('التذكير اليومي','Daily reminder'),style:Theme.of(ctx).textTheme.titleLarge),
+      Text(data['enabled']==true?tr('التذكير مفعل','Reminder enabled'):tr('التذكير غير مفعل','Reminder disabled')),
+      const SizedBox(height:8),
+      Text(tr('قد يتأخر الإشعار قليلاً حسب إعدادات البطارية.','Android may deliver the reminder later to save battery.')),
+      FilledButton(onPressed:()async{
+        final time=await showTimePicker(context:ctx,initialTime:TimeOfDay(hour:(data['hour'] as int?)??19,minute:(data['minute'] as int?)??0));
+        if(time==null)return;final ok=await NativeFeatures.schedule(time.hour,time.minute,s.ui);if(ctx.mounted)Navigator.pop(ctx);
+        notice(ok?tr('تم جدولة التذكير','Reminder scheduled'):tr('تعذر جدولة التذكير. تحقق من إذن الإشعارات.','Could not schedule. Check notification permission.'));
+      },child:Text(tr('اختيار الوقت','Choose time'))),
+      OutlinedButton(onPressed:()async{await NativeFeatures.cancel();if(ctx.mounted)Navigator.pop(ctx);notice(tr('تم إلغاء التذكير','Reminder cancelled'));},child:Text(tr('إلغاء التذكير','Disable reminder'))),
+    ]))));
+  }
   Future<void> settings()async{
     await Navigator.push(context,MaterialPageRoute(builder:(_)=>StatefulBuilder(builder:(ctx,refresh)=>Scaffold(appBar:AppBar(title:Text(tr('الإعدادات','Settings'))),body:ListView(padding:const EdgeInsets.all(16),children:[
       ListTile(title:Text(tr('لغة الواجهة','Interface language')),trailing:DropdownButton<String>(value:s.ui,items:const [DropdownMenuItem(value:'ar',child:Text('العربية')),DropdownMenuItem(value:'en',child:Text('English'))],onChanged:(v){if(v==null)return;refresh(()=>s.ui=v);save();WordMaster.refresh(ctx);})),
@@ -128,10 +144,12 @@ class _LearningHomeState extends State<LearningHome>{
       SwitchListTile(title:Text(tr('الإعلانات التجريبية الاختيارية','Optional test ads')),subtitle:const Text('TEST ONLY'),value:s.ads,onChanged:(v){refresh(()=>s.ads=v);save();if(v){enableAds();}else{setState(()=>banner=false);}}),
       ListTile(title:Text(tr('خصوصية الإعلانات','Ad privacy options')),onTap:TestAds.ready?TestAds.privacy:null),
       ListTile(title:Text(tr('إعلان مكافأة اختياري','Optional rewarded test ad')),subtitle:Text(tr('25 نقطة عند اكتمال الإعلان','25 XP on earned reward')),onTap:TestAds.ready&&s.ads?()async{final ok=await TestAds.reward();if(!mounted)return;if(ok){setState(()=>s.xp+=25);save();notice('+25 XP');}else{notice(tr('لم تكتمل المكافأة','No reward earned'));}}:null),
+      ListTile(title:Text(tr('التذكير اليومي','Daily reminder')),leading:const Icon(Icons.notifications_outlined),onTap:reminders),
+      ListTile(title:Text(tr('أداة الشاشة الرئيسية','Home screen widget')),subtitle:Text(tr('اضغط مطولاً على شاشة Android ثم اختر Widgets وWordMaster.','Long press your Android home screen, then select Widgets and WordMaster.'))),
       ListTile(title:Text(tr('الحساب والنسخ السحابي','Account & cloud backup')),onTap:account),
       ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses the device TTS engine. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. No AI service or analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.1.0 · Build 2'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.2.0 · Build 3'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }
