@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'progress.dart';
 import 'vocabulary.dart';
+import 'course.dart';
 
 class CollectionPage extends StatefulWidget{
   final ProgressStore store;
@@ -102,28 +103,8 @@ class _LocalBackupPageState extends State<LocalBackupPage>{
     final g=data['groups']??{};if(g is! Map||g.length>100)throw const FormatException('Invalid collections');
     for(final e in g.entries){if(e.key is! String||(e.key as String).isEmpty||(e.key as String).length>50||e.value is! List||(e.value as List).any((k)=>k is! String||!validKeys.contains(k)))throw const FormatException('Invalid collection');}
     final completed=data['courses']??[];
-    if(completed is! List||completed.any((x)=>x is! String||!RegExp(r'^en-US:lesson:(?:[0-9]|1[0-7])
-    return data;
-  }
-  Future<void> restore()async{
-    if(busy)return;Map<String,dynamic> data;
-    try{data=validated(text.text.trim());}catch(_){setState(()=>message=tr('نسخة غير صالحة','Invalid backup'));return;}
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(content:Text(tr('استبدال التقدم المحلي والمجموعات؟','Replace local progress and collections?')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('استعادة','Restore')))]));
-    if(!mounted||ok!=true)return;
-    setState(()=>busy=true);
-    try{widget.store.restore(data);await widget.store.save();if(mounted)setState(()=>message=tr('تمت الاستعادة','Restored'));}
-    catch(_){if(mounted)setState(()=>message=tr('تعذر الحفظ','Save failed'));}
-    finally{if(mounted)setState(()=>busy=false);}
-  }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('نسخة محلية','Local backup'))),body:ListView(padding:const EdgeInsets.all(16),children:[
-    Text(tr('احتفظ بنسخة JSON في مكان خاص. لا تحتوي على كلمة المرور.','Keep the JSON backup somewhere private. It contains no password.')),
-    FilledButton.icon(onPressed:busy?null:()async{final data=jsonEncode({'format':'wordmaster-progress-1','data':widget.store.snapshot()});await Clipboard.setData(ClipboardData(text:data));if(mounted)setState(()=>message=tr('تم النسخ','Copied'));},icon:const Icon(Icons.copy),label:Text(tr('نسخ التقدم JSON','Copy progress JSON'))),
-    TextField(controller:text,maxLines:8,enabled:!busy,decoration:InputDecoration(labelText:tr('ألصق النسخة هنا','Paste backup here'))),
-    OutlinedButton(onPressed:busy?null:restore,child:Text(tr('استعادة النسخة','Restore backup'))),
-    if(busy)const LinearProgressIndicator(),Text(message),
-  ]));
-}
-).hasMatch(x)))throw const FormatException('Invalid lessons');
+    final validLessons=<String>{for(final lang in langs.keys)for(int i=0;i<lessonsFor(lang).length;i++)'$lang:lesson:$i'};
+    if(completed is! List||completed.length>validLessons.length||completed.any((x)=>x is! String||!validLessons.contains(x)))throw const FormatException('Invalid lessons');
     data['courses']=completed;
     data['groups']=g;
     return data;
