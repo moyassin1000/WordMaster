@@ -19,5 +19,6 @@ void main(){
     expect(s.isDue(0),isFalse);
     s.lang='fr-FR';expect(s.learned.contains(s.key(0)),isFalse);
     await s.save();final restored=ProgressStore(p)..load();expect(restored.xp,10);expect(restored.lang,'fr-FR');
+    s.groups['Travel']={'en-US:9','fr-FR:9'};await s.save();expect((ProgressStore(p)..load()).groups['Travel'],contains('en-US:9'));
   });
 }

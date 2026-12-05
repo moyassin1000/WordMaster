@@ -11,6 +11,8 @@ class ProgressStore {
   bool effects=true, ads=false;
   Set<String> favorites={}, learned={};
   Map<String,int> daily={}, due={}, intervals={};
+  Map<String,Set<String>> groups={};
+  Map<String,Set<String>> groupMap(Map<String,dynamic> input)=>input.map((k,v)=>MapEntry(k,(v is List?v.whereType<String>():<String>[]).toSet()));
   Map<String,dynamic> readMap(String k) {
     try {return Map<String,dynamic>.from(jsonDecode(prefs.getString(k)??'{}') as Map);}
     catch(_){return {};}
@@ -21,14 +23,14 @@ class ProgressStore {
     xp=prefs.getInt('xp')??0;goal=(prefs.getInt('goal')??10).clamp(5,50).toInt();total=prefs.getInt('total')??0;correct=prefs.getInt('correct')??0;sessions=prefs.getInt('sessions')??0;
     speed=(prefs.getDouble('speed')??.45).clamp(.2,.8).toDouble();effects=prefs.getBool('effects')??true;ads=prefs.getBool('test_ads')??false;
     favorites=(prefs.getStringList('favorites')??[]).toSet();learned=(prefs.getStringList('learned')??[]).toSet();
-    daily=ints(readMap('daily'));due=ints(readMap('due'));intervals=ints(readMap('intervals'));
+    groups=groupMap(readMap('groups'));daily=ints(readMap('daily'));due=ints(readMap('due'));intervals=ints(readMap('intervals'));
   }
   Future<void> save() async {
     await prefs.setString('language',lang);await prefs.setString('ui',ui);await prefs.setString('theme',theme);
     await prefs.setInt('xp',xp);await prefs.setInt('goal',goal);await prefs.setInt('total',total);await prefs.setInt('correct',correct);await prefs.setInt('sessions',sessions);
     await prefs.setDouble('speed',speed);await prefs.setBool('effects',effects);await prefs.setBool('test_ads',ads);
     await prefs.setStringList('favorites',favorites.toList());await prefs.setStringList('learned',learned.toList());
-    await prefs.setString('daily',jsonEncode(daily));await prefs.setString('due',jsonEncode(due));await prefs.setString('intervals',jsonEncode(intervals));
+    await prefs.setString('groups',jsonEncode(groups.map((k,v)=>MapEntry(k,v.toList()))));await prefs.setString('daily',jsonEncode(daily));await prefs.setString('due',jsonEncode(due));await prefs.setString('intervals',jsonEncode(intervals));
   }
   String key(int i)=>'$lang:$i';
   int get today=>daily[dateKey(DateTime.now())]??0;
@@ -41,8 +43,9 @@ class ProgressStore {
     final days=ok?((intervals[k]??0)==0?1:((intervals[k]??1)*2).clamp(1,60).toInt()):0;
     intervals[k]=days;due[k]=DateTime.now().add(days==0?const Duration(minutes:10):Duration(days:days)).millisecondsSinceEpoch;
   }
-  Map<String,dynamic> snapshot()=>{'xp':xp,'favorites':favorites.toList(),'learned':learned.toList(),'daily':daily,'due':due,'intervals':intervals,'total':total,'correct':correct,'sessions':sessions};
+  Map<String,dynamic> snapshot()=>{'groups':groups.map((k,v)=>MapEntry(k,v.toList())),'xp':xp,'favorites':favorites.toList(),'learned':learned.toList(),'daily':daily,'due':due,'intervals':intervals,'total':total,'correct':correct,'sessions':sessions};
   void restore(Map<String,dynamic> m){
+    groups=groupMap(Map<String,dynamic>.from(m['groups'] as Map? ?? {}));
     xp=(m['xp'] as num?)?.toInt()??0;total=(m['total'] as num?)?.toInt()??0;correct=(m['correct'] as num?)?.toInt()??0;sessions=(m['sessions'] as num?)?.toInt()??0;
     favorites=Set<String>.from(m['favorites'] as List? ?? []);learned=Set<String>.from(m['learned'] as List? ?? []);
     daily=ints(Map<String,dynamic>.from(m['daily'] as Map? ?? {}));due=ints(Map<String,dynamic>.from(m['due'] as Map? ?? {}));intervals=ints(Map<String,dynamic>.from(m['intervals'] as Map? ?? {}));

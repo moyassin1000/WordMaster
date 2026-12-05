@@ -9,6 +9,7 @@ import 'cloud.dart';
 import 'native_features.dart';
 import 'language_tools.dart';
 import 'offline_studio.dart';
+import 'collections.dart';
 
 class LearningHome extends StatefulWidget{
   final ProgressStore store;
@@ -39,8 +40,8 @@ class _LearningHomeState extends State<LearningHome>{
   int get learned=>all.where((i)=>s.learned.contains(s.key(i))).length;
   Future<void> quiz(String mode,List<int> pool)async{
     if(pool.isEmpty){notice(tr('لا توجد كلمات','No words'));return;}
-    await Navigator.push(context,MaterialPageRoute(builder:(_)=>QuizPage(store:s,mode:mode,pool:pool,speak:speak)));
-    if(mounted)setState((){});NativeFeatures.updateWidget(s);if(s.ads&&TestAds.ready)TestAds.interstitial();
+    final complete=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>QuizPage(store:s,mode:mode,pool:pool,speak:speak)));
+    if(!mounted)return;setState((){});NativeFeatures.updateWidget(s);if(complete==true&&s.ads&&TestAds.ready)TestAds.interstitial(()=>mounted&&s.ads&&ModalRoute.of(context)?.isCurrent==true);
   }
   Widget heading(String a,String e)=>Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(tr(a,e),style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold)));
   Widget tile(int i)=>Card(child:ListTile(title:Text(words[i].inLang(lang)),subtitle:Text(words[i].ar),leading:IconButton(tooltip:tr('نطق','Listen'),icon:const Icon(Icons.volume_up_outlined),onPressed:()=>speak(words[i].inLang(lang))),trailing:IconButton(tooltip:tr('المفضلة','Favorite'),onPressed:()=>favorite(i),icon:Icon(s.favorites.contains(s.key(i))?Icons.favorite:Icons.favorite_border))));
@@ -66,6 +67,7 @@ class _LearningHomeState extends State<LearningHome>{
       action(Icons.search,'القاموس والبحث','Dictionary',()=>go(3)),
       action(Icons.insights,'الإحصائيات والإنجازات','Progress & achievements',()=>go(4)),
       if(banner)const TestBanner(),
+      if(banner)const TestNative(),
     ]);
   }
   Widget cards(){
@@ -101,6 +103,7 @@ class _LearningHomeState extends State<LearningHome>{
       heading('القاموس والمفضلة','Dictionary & favorites'),
       TextField(controller:search,onChanged:(_)=>setState((){}),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),labelText:tr('ابحث عن كلمة','Search a word'),suffixIcon:IconButton(onPressed:(){search.clear();setState((){});},icon:const Icon(Icons.clear)))),
       action(Icons.favorite,'المفضلة (${favorites.length})','Favorites (${favorites.length})',()=>openFavorites()),
+      action(Icons.folder_outlined,'مجموعاتي المخصصة','My collections',()=>openCollections()),
       Text(tr('${results.length} كلمة','${results.length} words')),for(final i in results)tile(i),
       if(results.isEmpty)Text(tr('لا توجد نتائج','No results')),
     ]);
@@ -124,6 +127,8 @@ class _LearningHomeState extends State<LearningHome>{
       if(banner)const TestBanner(),
     ]);
   }
+  Future<void> openCollections()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>CollectionPage(store:s,onPractice:chooseDeck)));if(mounted)setState((){});}
+  Future<void> localBackup()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>LocalBackupPage(store:s)));if(mounted)setState((){});NativeFeatures.updateWidget(s);}
   Future<void> openTool(String mode)async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>LanguageTools(store:s,mode:mode,speak:speak)));if(mounted)setState((){});}
   Future<void> openStudio()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>OfflineStudio(store:s,speak:speak)));if(mounted)setState((){});}
   Future<void> account()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>AccountPage(store:s)));if(mounted)setState((){});}
@@ -155,9 +160,10 @@ class _LearningHomeState extends State<LearningHome>{
       ListTile(title:Text(tr('التذكير اليومي','Daily reminder')),leading:const Icon(Icons.notifications_outlined),onTap:reminders),
       ListTile(title:Text(tr('أداة الشاشة الرئيسية','Home screen widget')),subtitle:Text(tr('اضغط مطولاً على شاشة Android ثم اختر Widgets وWordMaster.','Long press your Android home screen, then select Widgets and WordMaster.'))),
       ListTile(title:Text(tr('الحساب والنسخ السحابي','Account & cloud backup')),onTap:account),
-      ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses the device TTS engine. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. No AI service or analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
+      ListTile(title:Text(tr('نسخ احتياطي محلي واستعادة','Local backup & restore')),onTap:localBackup),
+      ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. No AI service or analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.3.0 · Build 5'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.4.0 · Build 6'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }
@@ -203,7 +209,7 @@ class _QuizPageState extends State<QuizPage>{
   @override void dispose(){input.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('اختبار','Practice'))),body:ListView(padding:const EdgeInsets.all(20),children:[
     if(done)...[
-      const Icon(Icons.emoji_events,size:90),Text('$score / ${sequence.length}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineLarge),const SizedBox(height:12),FilledButton(onPressed:()=>Navigator.pop(context),child:Text(tr('إنهاء','Finish'))),
+      const Icon(Icons.emoji_events,size:90),Text('$score / ${sequence.length}',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineLarge),const SizedBox(height:12),FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(tr('إنهاء','Finish'))),
     ]else...[
       Text('${pos+1} / ${sequence.length}'),LinearProgressIndicator(value:(pos+1)/sequence.length),const SizedBox(height:20),
       Text(widget.mode=='listen'&&result==null?tr('استمع ثم اختر','Listen and choose'):prompt,textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineMedium),

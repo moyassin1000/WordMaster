@@ -26,11 +26,12 @@ class TestAds {
   }
   static DateTime? lastFullScreen;
   static bool showing=false;
-  static Future<void> interstitial() async {
+  static Future<void> interstitial(bool Function() allowed) async {
     if(!ready||showing||(lastFullScreen!=null&&DateTime.now().difference(lastFullScreen!)<const Duration(minutes:5)))return;
     showing=true;
     try{
       await InterstitialAd.load(adUnitId:'ca-app-pub-3940256099942544/1033173712',request:const AdRequest(),adLoadCallback:InterstitialAdLoadCallback(onAdLoaded:(ad){
+        if(!allowed()){ad.dispose();showing=false;return;}
         lastFullScreen=DateTime.now();
         ad.fullScreenContentCallback=FullScreenContentCallback(onAdDismissedFullScreenContent:(a){a.dispose();showing=false;},onAdFailedToShowFullScreenContent:(a,e){a.dispose();showing=false;});
         ad.show();
@@ -48,4 +49,25 @@ class _TestBannerState extends State<TestBanner>{
   @override void initState(){super.initState();if(!TestAds.ready)return;ad=BannerAd(adUnitId:'ca-app-pub-3940256099942544/6300978111',size:AdSize.banner,request:const AdRequest(),listener:BannerAdListener(onAdLoaded:(_){if(mounted)setState(()=>loaded=true);},onAdFailedToLoad:(a,e){if(mounted)setState(()=>loaded=false);}));ad!.load();}
   @override void dispose(){ad?.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>loaded&&ad!=null?SafeArea(top:false,child:Center(child:SizedBox(width:ad!.size.width.toDouble(),height:ad!.size.height.toDouble(),child:AdWidget(ad:ad!)))):const SizedBox.shrink();
+}
+
+class TestNative extends StatefulWidget{
+  const TestNative({super.key});
+  @override State<TestNative> createState()=>_TestNativeState();
+}
+class _TestNativeState extends State<TestNative>{
+  NativeAd? ad;bool loaded=false;
+  @override void initState(){
+    super.initState();
+    if(!TestAds.ready)return;
+    ad=NativeAd(adUnitId:'ca-app-pub-3940256099942544/2247696110',request:const AdRequest(),
+      listener:NativeAdListener(onAdLoaded:(_){if(mounted)setState(()=>loaded=true);},onAdFailedToLoad:(a,e){if(mounted)setState(()=>loaded=false);}),
+      nativeTemplateStyle:NativeTemplateStyle(templateType:TemplateType.small));
+    ad!.load();
+  }
+  @override void dispose(){ad?.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>loaded&&ad!=null?Card(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Padding(padding:EdgeInsets.all(8),child:Text('Ad • TEST / إعلان تجريبي')),
+    SizedBox(height:120,child:AdWidget(ad:ad!)),
+  ])):const SizedBox.shrink();
 }
