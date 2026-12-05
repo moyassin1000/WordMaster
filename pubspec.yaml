@@ -1,9 +1,9 @@
 name: wordmaster
 description: WordMaster offline language learning.
 publish_to: none
-version: 1.2.0+3
+version: 1.2.1+4
 environment:
-  sdk: '>=3.5.0 <4.0.0'
+  sdk: '>=3.9.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   flutter_tts: ^4.2.0
   shared_preferences: ^2.3.0
-  google_mobile_ads: 6.0.0
+  google_mobile_ads: 7.0.0
   supabase_flutter: 2.18.3
 dev_dependencies:
   flutter_test:

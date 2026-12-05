@@ -149,7 +149,7 @@ class _LearningHomeState extends State<LearningHome>{
       ListTile(title:Text(tr('الحساب والنسخ السحابي','Account & cloud backup')),onTap:account),
       ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses the device TTS engine. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. No AI service or analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.2.0 · Build 3'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.2.1 · Build 4'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }
