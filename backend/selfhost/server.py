@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse, parse_qs, quote
 from urllib.request import Request, urlopen
+import billing
 
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get("WM_DATABASE", str(ROOT / "wordmaster.sqlite3")))
@@ -37,6 +38,9 @@ def initialize():
           topic TEXT NOT NULL, level TEXT NOT NULL, example TEXT NOT NULL DEFAULT '',
           published INTEGER NOT NULL DEFAULT 0 CHECK(published IN (0,1)),
           UNIQUE(language,word,translation)
+        );
+        CREATE TABLE IF NOT EXISTS billing_receipts(
+          token TEXT PRIMARY KEY, user_id TEXT NOT NULL, product TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS quota(
           user_id TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL,
@@ -110,6 +114,7 @@ def delete_account(user, token):
         "apikey":SERVICE_KEY,"Authorization":"Bearer "+SERVICE_KEY})
     with db() as con:
         con.execute("DELETE FROM quota WHERE user_id=?",(user["id"],))
+        con.execute("DELETE FROM billing_receipts WHERE user_id=?",(user["id"],))
 
 class Handler(BaseHTTPRequestHandler):
     server_version="WordMaster"
@@ -145,7 +150,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u=urlparse(self.path)
         if u.path=="/health":
-            return self.send_json(200,{"ai":AI_ENABLED and auth_ready(),"admin":ADMIN_ENABLED and auth_ready(),"delete":DELETE_ENABLED and auth_ready(),"content":True})
+            return self.send_json(200,{"ai":AI_ENABLED and auth_ready(),"admin":ADMIN_ENABLED and auth_ready(),"delete":DELETE_ENABLED and auth_ready(),"content":True,"billing":billing.ENABLED and auth_ready()})
         if u.path=="/admin" and ADMIN_ENABLED:
             return self.send_bytes(200,(ROOT/"admin.html").read_bytes(),"text/html; charset=utf-8")
         if u.path=="/api/content":
@@ -190,6 +195,27 @@ class Handler(BaseHTTPRequestHandler):
                             if type(id) is not int or id<1:raise ValueError("Invalid ID")
                             con.execute("UPDATE content SET language=?,word=?,translation=?,topic=?,level=?,example=?,published=? WHERE id=?",(*fields,id))
                 return self.send_json(200,{"ok":True})
+            if path in ("/api/billing/verify","/api/billing/status"):
+                if not billing.ENABLED:return self.send_json(503,{"error":"Billing disabled"})
+                user=self.require_user()
+                if not user:return
+                user_id=user["id"]
+                try:
+                    if path.endswith("verify"):
+                        product=data.get("product","")
+                        token=data.get("token","")
+                        if not billing.verify(product,token,user_id):return self.send_json(403,{"error":"Purchase not verified"})
+                        with db() as con:
+                            previous=con.execute("SELECT user_id FROM billing_receipts WHERE token=?",(token,)).fetchone()
+                            if previous and previous["user_id"]!=user_id:return self.send_json(403,{"error":"Purchase belongs to another account"})
+                            con.execute("INSERT OR IGNORE INTO billing_receipts(token,user_id,product) VALUES(?,?,?)",(token,user_id,product))
+                        return self.send_json(200,{"active":True})
+                    with db() as con:
+                        receipts=con.execute("SELECT token,product FROM billing_receipts WHERE user_id=? LIMIT 50",(user_id,)).fetchall()
+                    active=any(billing.verify(row["product"],row["token"],user_id) for row in receipts)
+                    return self.send_json(200,{"active":active})
+                except Exception:
+                    return self.send_json(502,{"error":"Purchase verification unavailable"})
             if path=="/api/tutor":
                 if not AI_ENABLED:return self.send_json(503,{"error":"AI tutor is not configured"})
                 user=self.require_user()

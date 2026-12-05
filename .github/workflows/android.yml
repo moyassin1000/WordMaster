@@ -36,7 +36,7 @@ jobs:
         run: flutter build apk --debug --dart-define=SUPABASE_URL="$WM_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$WM_KEY" --dart-define=WORDMASTER_BACKEND_URL="$WM_BACKEND"
       - uses: actions/upload-artifact@v4
         with:
-          name: WordMaster-V1.5.0-Build7-APK
+          name: WordMaster-V1.6.0-Build8-APK
           path: build/app/outputs/flutter-apk/app-debug.apk
       - name: Build development release bundle
         run: flutter build appbundle --release

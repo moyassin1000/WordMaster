@@ -5,12 +5,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'progress.dart';
 import 'learning.dart';
 import 'cloud.dart';
+import 'billing.dart';
 export 'vocabulary.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store=ProgressStore(await SharedPreferences.getInstance())..load();
   await Cloud.init();
   runApp(WordMaster(store:store));
+  BillingService.init();
 }
 class WordMaster extends StatefulWidget {
   final ProgressStore store;

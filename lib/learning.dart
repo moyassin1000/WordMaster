@@ -11,6 +11,7 @@ import 'language_tools.dart';
 import 'offline_studio.dart';
 import 'collections.dart';
 import 'optional_backend.dart';
+import 'billing.dart';
 
 class LearningHome extends StatefulWidget{
   final ProgressStore store;
@@ -25,12 +26,13 @@ class _LearningHomeState extends State<LearningHome>{
   List<int> deck=List.generate(words.length,(i)=>i);
   String tr(String ar,String en)=>s.ui=='ar'?ar:en;
   String get lang=>s.lang;
-  @override void initState(){super.initState();if(!langs.containsKey(s.lang))s.lang='en-US';deck=all;if(s.ads)enableAds();NativeFeatures.updateWidget(s);}
-  @override void dispose(){tts.stop();search.dispose();super.dispose();}
+  @override void initState(){super.initState();if(!langs.containsKey(s.lang))s.lang='en-US';deck=all;BillingService.active.addListener(premiumChanged);if(s.ads&&!BillingService.noAds)enableAds();NativeFeatures.updateWidget(s);}
+  void premiumChanged(){if(mounted)setState(()=>banner=s.ads&&TestAds.ready&&!BillingService.noAds);}
+  @override void dispose(){BillingService.active.removeListener(premiumChanged);tts.stop();search.dispose();super.dispose();}
   void save(){s.save();NativeFeatures.updateWidget(s);}
   void notice(String msg){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(msg)));}
   Future<void> speak(String text)async{try{await tts.stop();if(await tts.isLanguageAvailable(lang)!=true){notice(tr('الصوت غير متاح على الجهاز','Voice not available on device'));return;}await tts.setLanguage(lang);await tts.setSpeechRate(s.speed);await tts.speak(text);}catch(_){notice(tr('تعذر النطق','Speech unavailable'));}}
-  Future<void> enableAds()async{if(loadingAd)return;setState(()=>loadingAd=true);bool ok=false;try{ok=await TestAds.init();}catch(_){}if(!mounted)return;setState((){banner=ok&&s.ads;loadingAd=false;});}
+  Future<void> enableAds()async{if(loadingAd)return;setState(()=>loadingAd=true);bool ok=false;try{ok=await TestAds.init();}catch(_){}if(!mounted)return;setState((){banner=ok&&s.ads&&!BillingService.noAds;loadingAd=false;});}
   void go(int n){setState(()=>page=n);}
   void chooseDeck(List<int> items){if(items.isEmpty){notice(tr('لا توجد كلمات للمراجعة','No words to review'));return;}setState((){deck=List.of(items);pos=0;flip=false;page=1;});}
   void favorite(int i){setState((){if(!s.favorites.add(s.key(i)))s.favorites.remove(s.key(i));save();});}
@@ -42,7 +44,7 @@ class _LearningHomeState extends State<LearningHome>{
   Future<void> quiz(String mode,List<int> pool)async{
     if(pool.isEmpty){notice(tr('لا توجد كلمات','No words'));return;}
     final complete=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>QuizPage(store:s,mode:mode,pool:pool,speak:speak)));
-    if(!mounted)return;setState((){});NativeFeatures.updateWidget(s);if(complete==true&&s.ads&&TestAds.ready)TestAds.interstitial(()=>mounted&&s.ads&&ModalRoute.of(context)?.isCurrent==true);
+    if(!mounted)return;setState((){});NativeFeatures.updateWidget(s);if(complete==true&&s.ads&&TestAds.ready&&!BillingService.noAds)TestAds.interstitial(()=>mounted&&s.ads&&!BillingService.noAds&&ModalRoute.of(context)?.isCurrent==true);
   }
   Widget heading(String a,String e)=>Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(tr(a,e),style:Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.bold)));
   Widget tile(int i)=>Card(child:ListTile(title:Text(words[i].inLang(lang)),subtitle:Text(words[i].ar),leading:IconButton(tooltip:tr('نطق','Listen'),icon:const Icon(Icons.volume_up_outlined),onPressed:()=>speak(words[i].inLang(lang))),trailing:IconButton(tooltip:tr('المفضلة','Favorite'),onPressed:()=>favorite(i),icon:Icon(s.favorites.contains(s.key(i))?Icons.favorite:Icons.favorite_border))));
@@ -159,14 +161,15 @@ class _LearningHomeState extends State<LearningHome>{
       SwitchListTile(title:Text(tr('الحركة البصرية','Animations')),value:s.effects,onChanged:(v){refresh(()=>s.effects=v);save();}),
       SwitchListTile(title:Text(tr('الإعلانات التجريبية الاختيارية','Optional test ads')),subtitle:const Text('TEST ONLY'),value:s.ads,onChanged:(v){refresh(()=>s.ads=v);save();if(v){enableAds();}else{setState(()=>banner=false);}}),
       ListTile(title:Text(tr('خصوصية الإعلانات','Ad privacy options')),onTap:TestAds.ready?TestAds.privacy:null),
-      ListTile(title:Text(tr('إعلان مكافأة اختياري','Optional rewarded test ad')),subtitle:Text(tr('25 نقطة عند اكتمال الإعلان','25 XP on earned reward')),onTap:TestAds.ready&&s.ads?()async{final ok=await TestAds.reward();if(!mounted)return;if(ok){setState(()=>s.xp+=25);save();notice('+25 XP');}else{notice(tr('لم تكتمل المكافأة','No reward earned'));}}:null),
+      ListTile(title:Text(tr('إعلان مكافأة اختياري','Optional rewarded test ad')),subtitle:Text(tr('25 نقطة عند اكتمال الإعلان','25 XP on earned reward')),onTap:TestAds.ready&&s.ads&&!BillingService.noAds?()async{final ok=await TestAds.reward();if(!mounted)return;if(ok){setState(()=>s.xp+=25);save();notice('+25 XP');}else{notice(tr('لم تكتمل المكافأة','No reward earned'));}}:null),
       ListTile(title:Text(tr('التذكير اليومي','Daily reminder')),leading:const Icon(Icons.notifications_outlined),onTap:reminders),
       ListTile(title:Text(tr('أداة الشاشة الرئيسية','Home screen widget')),subtitle:Text(tr('اضغط مطولاً على شاشة Android ثم اختر Widgets وWordMaster.','Long press your Android home screen, then select Widgets and WordMaster.'))),
       ListTile(title:Text(tr('الحساب والنسخ السحابي','Account & cloud backup')),onTap:account),
+      ListTile(title:const Text('WordMaster Premium'),subtitle:Text(tr('الدفع غير مفعل افتراضيًا','Billing disabled by default')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PremiumPage()))),
       ListTile(title:Text(tr('نسخ احتياطي محلي واستعادة','Local backup & restore')),onTap:localBackup),
       ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. Optional self-hosted AI is disabled unless configured; when enabled the submitted prompt goes to that server. No analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.5.0 · Build 7'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.6.0 · Build 8'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'billing.dart';
 class TestAds {
   static bool ready=false;
   static Future<bool> init() async {
+    if(BillingService.noAds)return false;
     if(ready)return true;
     final c=Completer<bool>();
     void finish(bool v){if(!c.isCompleted)c.complete(v);}
@@ -15,7 +17,7 @@ class TestAds {
     return c.future.timeout(const Duration(seconds:20),onTimeout:()=>false);
   }
   static Future<bool> reward() async {
-    if(!ready)return false;
+    if(!ready||BillingService.noAds)return false;
     final c=Completer<bool>();bool earned=false;
     void finish(bool v){if(!c.isCompleted)c.complete(v);}
     await RewardedAd.load(adUnitId:'ca-app-pub-3940256099942544/5224354917',request:const AdRequest(),rewardedAdLoadCallback:RewardedAdLoadCallback(onAdLoaded:(ad){
@@ -27,11 +29,11 @@ class TestAds {
   static DateTime? lastFullScreen;
   static bool showing=false;
   static Future<void> interstitial(bool Function() allowed) async {
-    if(!ready||showing||(lastFullScreen!=null&&DateTime.now().difference(lastFullScreen!)<const Duration(minutes:5)))return;
+    if(!ready||BillingService.noAds||showing||(lastFullScreen!=null&&DateTime.now().difference(lastFullScreen!)<const Duration(minutes:5)))return;
     showing=true;
     try{
       await InterstitialAd.load(adUnitId:'ca-app-pub-3940256099942544/1033173712',request:const AdRequest(),adLoadCallback:InterstitialAdLoadCallback(onAdLoaded:(ad){
-        if(!allowed()){ad.dispose();showing=false;return;}
+        if(BillingService.noAds||!allowed()){ad.dispose();showing=false;return;}
         lastFullScreen=DateTime.now();
         ad.fullScreenContentCallback=FullScreenContentCallback(onAdDismissedFullScreenContent:(a){a.dispose();showing=false;},onAdFailedToShowFullScreenContent:(a,e){a.dispose();showing=false;});
         ad.show();
@@ -46,7 +48,7 @@ class TestBanner extends StatefulWidget {
 }
 class _TestBannerState extends State<TestBanner>{
   BannerAd? ad;bool loaded=false;
-  @override void initState(){super.initState();if(!TestAds.ready)return;ad=BannerAd(adUnitId:'ca-app-pub-3940256099942544/6300978111',size:AdSize.banner,request:const AdRequest(),listener:BannerAdListener(onAdLoaded:(_){if(mounted)setState(()=>loaded=true);},onAdFailedToLoad:(a,e){if(mounted)setState(()=>loaded=false);}));ad!.load();}
+  @override void initState(){super.initState();if(!TestAds.ready||BillingService.noAds)return;ad=BannerAd(adUnitId:'ca-app-pub-3940256099942544/6300978111',size:AdSize.banner,request:const AdRequest(),listener:BannerAdListener(onAdLoaded:(_){if(mounted)setState(()=>loaded=true);},onAdFailedToLoad:(a,e){if(mounted)setState(()=>loaded=false);}));ad!.load();}
   @override void dispose(){ad?.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>loaded&&ad!=null?SafeArea(top:false,child:Center(child:SizedBox(width:ad!.size.width.toDouble(),height:ad!.size.height.toDouble(),child:AdWidget(ad:ad!)))):const SizedBox.shrink();
 }
@@ -59,7 +61,7 @@ class _TestNativeState extends State<TestNative>{
   NativeAd? ad;bool loaded=false;
   @override void initState(){
     super.initState();
-    if(!TestAds.ready)return;
+    if(!TestAds.ready||BillingService.noAds)return;
     ad=NativeAd(adUnitId:'ca-app-pub-3940256099942544/2247696110',request:const AdRequest(),
       listener:NativeAdListener(onAdLoaded:(_){if(mounted)setState(()=>loaded=true);},onAdFailedToLoad:(a,e){if(mounted)setState(()=>loaded=false);}),
       nativeTemplateStyle:NativeTemplateStyle(templateType:TemplateType.small));
