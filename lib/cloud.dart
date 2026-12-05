@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'progress.dart';
 import 'optional_backend.dart';
+import 'cloud_sync.dart';
 class Cloud {
   static bool enabled=false;
   static Future<void> init() async {
@@ -41,19 +42,31 @@ class _AccountPageState extends State<AccountPage>{
           TextButton(onPressed:busy?null:()=>run(()async{await client.auth.resetPasswordForEmail(email.text.trim(),redirectTo:'com.moyassin1000.wordmaster://login-callback');if(mounted)setState(()=>message='Check your email for the recovery link.');}),child:const Text('Reset password')),
         ]else...[
           Text(user.email??'Account'),
+          ValueListenableBuilder<String>(valueListenable:CloudSync.state,builder:(_,status,__)=>ListTile(title:const Text('Automatic cloud sync / المزامنة التلقائية'),subtitle:Text(status))),
+          OutlinedButton(onPressed:busy?null:()=>run(()async{
+            if(!await confirm('Enable automatic sync using THIS DEVICE as the starting copy? This replaces the current cloud backup.'))return;
+            final ok=await CloudSync.enable(keepLocal:true);
+            if(mounted)setState(()=>message=ok?'Automatic sync enabled':'Could not enable sync');
+          }),child:const Text('Enable sync — keep device copy')),
+          OutlinedButton(onPressed:busy?null:()=>run(()async{
+            if(!await confirm('Enable automatic sync using the CLOUD backup? This replaces local progress.'))return;
+            final ok=await CloudSync.enable(keepLocal:false);
+            if(mounted)setState(()=>message=ok?'Automatic sync enabled':'Could not enable sync');
+          }),child:const Text('Enable sync — keep cloud copy')),
+          TextButton(onPressed:busy?null:()=>run(()async{await CloudSync.disable();}),child:const Text('Disable automatic sync')),
           const Text('Progress remains on this device in guest mode. Upload or restore manually; only restore after checking your backup.'),
-          FilledButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Replace cloud backup with local progress?'))return;await client.from('wordmaster_progress').upsert({'user_id':user.id,'payload':widget.store.snapshot()});if(mounted)setState(()=>message='Backup saved');}),child:const Text('Back up progress')),
-          OutlinedButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Replace local progress with cloud backup?'))return;final row=await client.from('wordmaster_progress').select('payload').eq('user_id',user.id).maybeSingle();if(row==null){if(mounted)setState(()=>message='No backup');return;}widget.store.restore(Map<String,dynamic>.from(row['payload'] as Map));await widget.store.save();if(mounted)setState(()=>message='Restored');}),child:const Text('Restore backup')),
+          FilledButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Replace cloud backup with local progress? This disables automatic sync.'))return;await CloudSync.disable();await client.from('wordmaster_progress').upsert({'user_id':user.id,'payload':widget.store.snapshot()});if(mounted)setState(()=>message='Backup saved');}),child:const Text('Back up progress')),
+          OutlinedButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Replace local progress with cloud backup? This disables automatic sync.'))return;await CloudSync.disable();final row=await client.from('wordmaster_progress').select('payload').eq('user_id',user.id).maybeSingle();if(row==null){if(mounted)setState(()=>message='No backup');return;}widget.store.restore(Map<String,dynamic>.from(row['payload'] as Map));await widget.store.save();if(mounted)setState(()=>message='Restored');}),child:const Text('Restore backup')),
           TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'New password')),
           OutlinedButton(onPressed:busy?null:()=>run(()async{await client.auth.updateUser(UserAttributes(password:password.text));if(mounted)setState(()=>message='Password updated');}),child:const Text('Change password')),
-          TextButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Delete cloud progress? This does not delete your authentication account.'))return;await client.from('wordmaster_progress').delete().eq('user_id',user.id);if(mounted)setState(()=>message='Cloud progress deleted');}),child:const Text('Delete cloud progress')),
+          TextButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Delete cloud progress? This does not delete your authentication account.'))return;await CloudSync.disable();await client.from('wordmaster_progress').delete().eq('user_id',user.id);if(mounted)setState(()=>message='Cloud progress deleted');}),child:const Text('Delete cloud progress')),
           if(OptionalBackend.configured)TextButton(onPressed:busy?null:()=>run(()async{
             if(!await confirm('Permanently delete your cloud account and its cloud data? Local guest progress remains. Deleting your account does not cancel any Play subscription; cancel it through Google Play first.'))return;
-            await OptionalBackend.request('/api/delete-account',auth:true,body:{'confirmation':'DELETE'});
+            await CloudSync.disable();await OptionalBackend.request('/api/delete-account',auth:true,body:{'confirmation':'DELETE'});
             try{await client.auth.signOut();}catch(_){}
             if(mounted)setState(()=>message='Cloud account deleted. Local progress retained.');
           }),child:const Text('Delete cloud account permanently')),
-          TextButton(onPressed:busy?null:()=>run(()async{await client.auth.signOut();}),child:const Text('Sign out')),
+          TextButton(onPressed:busy?null:()=>run(()async{await CloudSync.disable();await client.auth.signOut();}),child:const Text('Sign out')),
         ],
         if(busy)const LinearProgressIndicator(),
         Text(message),

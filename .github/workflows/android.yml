@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'
@@ -28,6 +28,14 @@ jobs:
       - run: flutter test
       - name: Test optional backend without services
         run: cd backend/selfhost && python3 -m unittest -v
+      - name: Generate store artwork
+        run: |
+          python3 -m pip install Pillow==11.3.0
+          python3 tools/generate_store_artwork.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordMaster-store-artwork
+          path: store/generated/*.png
       - name: Build debug APK
         env:
           WM_URL: ${{ vars.WORDMASTER_SUPABASE_URL }}
@@ -36,7 +44,7 @@ jobs:
         run: flutter build apk --debug --dart-define=SUPABASE_URL="$WM_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$WM_KEY" --dart-define=WORDMASTER_BACKEND_URL="$WM_BACKEND"
       - uses: actions/upload-artifact@v4
         with:
-          name: WordMaster-V1.6.0-Build8-APK
+          name: WordMaster-V1.7.0-Build9-APK
           path: build/app/outputs/flutter-apk/app-debug.apk
       - name: Build development release bundle
         run: flutter build appbundle --release

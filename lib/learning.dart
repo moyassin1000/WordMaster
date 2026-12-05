@@ -12,6 +12,7 @@ import 'offline_studio.dart';
 import 'collections.dart';
 import 'optional_backend.dart';
 import 'billing.dart';
+import 'cloud_sync.dart';
 
 class LearningHome extends StatefulWidget{
   final ProgressStore store;
@@ -26,9 +27,10 @@ class _LearningHomeState extends State<LearningHome>{
   List<int> deck=List.generate(words.length,(i)=>i);
   String tr(String ar,String en)=>s.ui=='ar'?ar:en;
   String get lang=>s.lang;
-  @override void initState(){super.initState();if(!langs.containsKey(s.lang))s.lang='en-US';deck=all;BillingService.active.addListener(premiumChanged);if(s.ads&&!BillingService.noAds)enableAds();NativeFeatures.updateWidget(s);}
+  @override void initState(){super.initState();if(!langs.containsKey(s.lang))s.lang='en-US';deck=all;BillingService.active.addListener(premiumChanged);CloudSync.state.addListener(syncChanged);if(s.ads&&!BillingService.noAds)enableAds();NativeFeatures.updateWidget(s);}
+  void syncChanged(){if(mounted)setState((){});}
   void premiumChanged(){if(mounted)setState(()=>banner=s.ads&&TestAds.ready&&!BillingService.noAds);}
-  @override void dispose(){BillingService.active.removeListener(premiumChanged);tts.stop();search.dispose();super.dispose();}
+  @override void dispose(){BillingService.active.removeListener(premiumChanged);CloudSync.state.removeListener(syncChanged);tts.stop();search.dispose();super.dispose();}
   void save(){s.save();NativeFeatures.updateWidget(s);}
   void notice(String msg){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(msg)));}
   Future<void> speak(String text)async{try{await tts.stop();if(await tts.isLanguageAvailable(lang)!=true){notice(tr('الصوت غير متاح على الجهاز','Voice not available on device'));return;}await tts.setLanguage(lang);await tts.setSpeechRate(s.speed);await tts.speak(text);}catch(_){notice(tr('تعذر النطق','Speech unavailable'));}}
@@ -167,9 +169,9 @@ class _LearningHomeState extends State<LearningHome>{
       ListTile(title:Text(tr('الحساب والنسخ السحابي','Account & cloud backup')),onTap:account),
       ListTile(title:const Text('WordMaster Premium'),subtitle:Text(tr('الدفع غير مفعل افتراضيًا','Billing disabled by default')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PremiumPage()))),
       ListTile(title:Text(tr('نسخ احتياطي محلي واستعادة','Local backup & restore')),onTap:localBackup),
-      ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. Optional self-hosted AI is disabled unless configured; when enabled the submitted prompt goes to that server. No analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
+      ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup and automatic sync require configuration and explicit opt-in. Optional self-hosted AI is disabled unless configured; when enabled the submitted prompt goes to that server. No analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.6.0 · Build 8'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.7.0 · Build 9'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }

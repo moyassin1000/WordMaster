@@ -6,11 +6,13 @@ import 'progress.dart';
 import 'learning.dart';
 import 'cloud.dart';
 import 'billing.dart';
+import 'cloud_sync.dart';
 export 'vocabulary.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store=ProgressStore(await SharedPreferences.getInstance())..load();
   await Cloud.init();
+  CloudSync.attach(store);
   runApp(WordMaster(store:store));
   BillingService.init();
 }

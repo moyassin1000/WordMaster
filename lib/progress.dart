@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 String dateKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2,'0')}-${d.day.toString().padLeft(2,'0')}';
 class ProgressStore {
   final SharedPreferences prefs;
+  void Function()? afterSave;
   ProgressStore(this.prefs);
   String lang='en-US', ui='ar', theme='system';
   int xp=0, goal=10, total=0, correct=0, sessions=0;
@@ -31,6 +32,7 @@ class ProgressStore {
     await prefs.setDouble('speed',speed);await prefs.setBool('effects',effects);await prefs.setBool('test_ads',ads);
     await prefs.setStringList('favorites',favorites.toList());await prefs.setStringList('learned',learned.toList());
     await prefs.setString('groups',jsonEncode(groups.map((k,v)=>MapEntry(k,v.toList()))));await prefs.setString('daily',jsonEncode(daily));await prefs.setString('due',jsonEncode(due));await prefs.setString('intervals',jsonEncode(intervals));
+    afterSave?.call();
   }
   String key(int i)=>'$lang:$i';
   int get today=>daily[dateKey(DateTime.now())]??0;
