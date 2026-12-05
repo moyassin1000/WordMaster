@@ -1,0 +1,40 @@
+name: Android test build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android scaffold if missing
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.moyassin1000 --project-name wordmaster --no-pub "$RUNNER_TEMP/wm_scaffold"
+            cp -R "$RUNNER_TEMP/wm_scaffold/android" android
+            python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text().replace('android:label="wordmaster"','android:label="WordMaster"')
+          s=s.replace('<queries>','<queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>',1)
+          p.write_text(s)
+          PY
+          fi
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordMaster-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk

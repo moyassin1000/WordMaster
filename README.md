@@ -1,5 +1,5 @@
-# WordMaster — V1.0.0+1
+# WordMaster — V1.0.0+1 starter
 
-Android Flutter language-learning starter. Initial Arabic interface, four target languages, animated launch, local favorites and progress, flashcards, short quizzes and device TTS. Not a commercial release. Cloud login, AdMob, AI and release signing are planned but not yet enabled. No credentials belong in this public repository.
+Initial Android/Flutter source, not a commercial release. Arabic interface, 24 starter words in four target languages, animated launch, local favorites/progress, flashcards, short quizzes, device TTS. No cloud login, real advertising, AI, or release signing yet. TTS availability depends on device voices. Progress is local; XP is a simple practice score, not a certified language level.
 
-GitHub Actions is intended to create the Android scaffold, analyze, test and build a debug APK. A successful build must be verified before distribution.
+GitHub Actions creates the Android scaffold, analyzes code, runs a vocabulary test, and builds a debug APK. The source has not been compiled in the authoring environment (Flutter unavailable). To build locally, generate the platform with flutter create --platforms=android --org com.moyassin1000 --project-name wordmaster --no-pub . (back up source first), then use flutter pub get, flutter analyze, flutter test, flutter build apk --debug. Add the TTS service query to AndroidManifest.xml as in the workflow. Do not publish a debug APK. Release AAB, app signing, privacy and advertising configuration are later steps.
