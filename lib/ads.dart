@@ -24,6 +24,19 @@ class TestAds {
     },onAdFailedToLoad:(_){finish(false);}));
     return c.future;
   }
+  static DateTime? lastFullScreen;
+  static bool showing=false;
+  static Future<void> interstitial() async {
+    if(!ready||showing||(lastFullScreen!=null&&DateTime.now().difference(lastFullScreen!)<const Duration(minutes:5)))return;
+    showing=true;
+    try{
+      await InterstitialAd.load(adUnitId:'ca-app-pub-3940256099942544/1033173712',request:const AdRequest(),adLoadCallback:InterstitialAdLoadCallback(onAdLoaded:(ad){
+        lastFullScreen=DateTime.now();
+        ad.fullScreenContentCallback=FullScreenContentCallback(onAdDismissedFullScreenContent:(a){a.dispose();showing=false;},onAdFailedToShowFullScreenContent:(a,e){a.dispose();showing=false;});
+        ad.show();
+      },onAdFailedToLoad:(_){showing=false;}));
+    }catch(_){showing=false;}
+  }
   static void privacy(){ConsentForm.showPrivacyOptionsForm((_){});}
 }
 class TestBanner extends StatefulWidget {

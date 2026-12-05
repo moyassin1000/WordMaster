@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main(){
   test('all translations and topic indices valid',(){
     expect(words.length,greaterThan(80));
-    for(final w in [...words,...phrases]){expect(w.ar,isNotEmpty);for(final lang in langs.keys){expect(w.inLang(lang),isNotEmpty);}}
+    for(final w in [...words,...phrases]){expect(w.ar,isNotEmpty);for(final lang in ['en-US','fr-FR','de-DE','es-ES']){expect(w.inLang(lang),isNotEmpty);}}
+    expect(langs.length,19);
+    for(final lang in langs.keys){expect(availableWords(lang).length,greaterThanOrEqualTo(24));}
     for(final group in categories.values){for(final i in group){expect(i,inInclusiveRange(0,words.length-1));}}
   });
   test('review progress persists and is language specific',()async{

@@ -36,3 +36,12 @@ f=ET.SubElement(r,'intent-filter')
 ET.SubElement(f,'action',{at('name'):'android.appwidget.action.APPWIDGET_UPDATE'})
 ET.SubElement(r,'meta-data',{at('name'):'android.appwidget.provider',at('resource'):'@xml/wm_widget_info'})
 tree.write(p,encoding='utf-8',xml_declaration=True)
+
+gradle=Path('android/app/build.gradle.kts')
+if gradle.exists():
+    with gradle.open('a') as f:
+        f.write('\n dependencies {\n implementation("com.google.mlkit:translate:17.0.3")\n implementation("com.google.mlkit:text-recognition:16.0.1")\n }\n')
+else:
+    gradle=Path('android/app/build.gradle')
+    with gradle.open('a') as f:
+        f.write("\n dependencies {\n implementation 'com.google.mlkit:translate:17.0.3'\n implementation 'com.google.mlkit:text-recognition:16.0.1'\n }\n")

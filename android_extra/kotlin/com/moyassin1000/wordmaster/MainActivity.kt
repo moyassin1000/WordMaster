@@ -1,6 +1,15 @@
 package com.moyassin1000.wordmaster
 
 import android.Manifest
+import android.app.Activity
+import android.speech.RecognizerIntent
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -24,6 +33,7 @@ import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
     private var pendingReminder: MethodChannel.Result? = null
+    private var pendingTool: MethodChannel.Result? = null
     private var requestedHour = 19
     private var requestedMinute = 0
     private var requestedUi = "ar"
@@ -31,6 +41,40 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "wordmaster/native").setMethodCallHandler { call, result ->
             when (call.method) {
+                "speech" -> {
+                    if(pendingTool!=null){result.error("BUSY","Another tool is active",null);return@setMethodCallHandler}
+                    try{
+                        val intent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE,call.argument<String>("lang")?:"en-US")
+                            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+                            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
+                        }
+                        pendingTool=result
+                        startActivityForResult(intent,312)
+                    }catch(e:Exception){pendingTool=null;result.error("SPEECH","No compatible speech service on this device",null)}
+                }
+                "ocr" -> {
+                    if(pendingTool!=null){result.error("BUSY","Another tool is active",null);return@setMethodCallHandler}
+                    try{
+                        pendingTool=result
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="image/*"},313)
+                    }catch(e:Exception){pendingTool=null;result.error("OCR","Image picker unavailable",null)}
+                }
+                "translate" -> {
+                    val text=call.argument<String>("text")?:""
+                    val source=TranslateLanguage.fromLanguageTag(call.argument<String>("source")?:"")
+                    val target=TranslateLanguage.fromLanguageTag(call.argument<String>("target")?:"")
+                    if(source==null || target==null || text.isBlank() || text.length>2000){result.error("TRANSLATE","Invalid text or unsupported language",null);return@setMethodCallHandler}
+                    if(source==target){result.success(text);return@setMethodCallHandler}
+                    val translator=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
+                    translator.downloadModelIfNeeded(DownloadConditions.Builder().requireWifi().build())
+                        .addOnSuccessListener {
+                            translator.translate(text).addOnSuccessListener{value->result.success(value)}
+                                .addOnFailureListener{result.error("TRANSLATE","Translation failed",null)}
+                                .addOnCompleteListener{translator.close()}
+                        }.addOnFailureListener{translator.close();result.error("MODEL","Model download failed. Connect to Wi-Fi and retry.",null)}
+                }
                 "widgetUpdate" -> {
                     val p = NativeStore.prefs(this).edit()
                     p.putString("words", call.argument<String>("words") ?: "[]")
@@ -62,6 +106,24 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+    @Deprecated("Activity result API used for FlutterActivity compatibility")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode!=312 && requestCode!=313)return
+        val callback=pendingTool?:return
+        pendingTool=null
+        if(resultCode!=Activity.RESULT_OK){callback.success(null);return}
+        if(requestCode==312){callback.success(data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull());return}
+        val uri=data?.data
+        if(uri==null){callback.success(null);return}
+        try{
+            val image=InputImage.fromFilePath(this,uri)
+            val recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizer.process(image).addOnSuccessListener{value->callback.success(value.text)}
+              .addOnFailureListener{callback.error("OCR","Unable to read image",null)}
+              .addOnCompleteListener{recognizer.close()}
+        }catch(e:Exception){callback.error("OCR","Unable to open image",null)}
     }
     override fun onRequestPermissionsResult(requestCode:Int, permissions:Array<out String>, grantResults:IntArray) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
