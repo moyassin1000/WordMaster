@@ -1,4 +1,4 @@
-name: Android test build
+name: Android test build (debug only)
 on:
   push:
     branches: [main]
@@ -8,8 +8,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      apk_ready: ${{ steps.apk_upload.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         id: apk_upload
         with:
-          name: WordMaster-V1.9.1-Build12-APK
+          name: WordMaster-V1.9.2-Build13-DEBUG-ONLY
           path: build/app/outputs/flutter-apk/app-debug.apk
       - name: Build development release bundle
         run: flutter build appbundle --release
@@ -51,29 +49,3 @@ jobs:
         with:
           name: WordMaster-release-bundle-TEST-NOT-FOR-STORE
           path: build/app/outputs/bundle/release/app-release.aab
-
-  publish_test_apk:
-    needs: build
-    if: ${{ always() && needs.build.outputs.apk_ready == 'true' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: WordMaster-V1.9.1-Build12-APK
-          path: test-apk
-      - name: Publish public test APK only
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          COMMIT: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          TAG=v1.9.1-build12-test
-          cp test-apk/app-debug.apk WordMaster-V1.9.1-Build12.apk
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Test release already exists; refusing to replace it automatically."
-            exit 0
-          fi
-          gh release create "$TAG" WordMaster-V1.9.1-Build12.apk --target "$COMMIT" --prerelease --title "WordMaster V1.9.1 Build 12 — Android test APK" --notes "Debug APK for device testing only. No production ads, billing, cloud or AI configured. Not for Play Store publication. AAB build is separate."

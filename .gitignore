@@ -11,3 +11,8 @@ __pycache__/
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
+
+*.p12
+*.pfx
+*.pem
+signed-output/

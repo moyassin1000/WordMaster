@@ -1,7 +1,7 @@
 name: wordmaster
 description: WordMaster offline language learning.
 publish_to: none
-version: 1.9.1+12
+version: 1.9.2+13
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:

@@ -1,0 +1,111 @@
+name: Signed Android release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: wordmaster-signed-release
+  cancel-in-progress: false
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.upload.outputs.artifact-id != '' }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check signing setup
+        id: configured
+        env:
+          WM_SIGNING_BUNDLE: ${{ secrets.WORDMASTER_SIGNING_BUNDLE }}
+          WM_EXPECTED_SHA256: ${{ vars.WORDMASTER_SIGNING_SHA256 }}
+        run: |
+          if [[ -z "$WM_SIGNING_BUNDLE" || -z "$WM_EXPECTED_SHA256" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing not configured. No release key generated and no signed release produced."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.configured.outputs.configured == 'true'
+      - uses: actions/setup-java@v4
+        if: steps.configured.outputs.configured == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        if: steps.configured.outputs.configured == 'true'
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+      - name: Read version
+        id: version
+        if: steps.configured.outputs.configured == 'true'
+        run: |
+          v=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$/\1-Build\2/p' pubspec.yaml)
+          test -n "$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Generate Android scaffold
+        if: steps.configured.outputs.configured == 'true'
+        run: |
+          flutter create --platforms=android --org com.moyassin1000 --project-name wordmaster --no-pub "$RUNNER_TEMP/wm_scaffold"
+          cp -R "$RUNNER_TEMP/wm_scaffold/android" android
+          python3 tools/prepare_android.py
+      - name: Test source before loading signing key
+        if: steps.configured.outputs.configured == 'true'
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+          (cd backend/selfhost && python3 -m unittest -v)
+      - name: Configure pinned release key
+        if: steps.configured.outputs.configured == 'true'
+        env:
+          WM_SIGNING_BUNDLE: ${{ secrets.WORDMASTER_SIGNING_BUNDLE }}
+          WM_EXPECTED_SHA256: ${{ vars.WORDMASTER_SIGNING_SHA256 }}
+        run: python3 tools/configure_signing.py
+      - name: Build signed APK and AAB (test ads only)
+        if: steps.configured.outputs.configured == 'true'
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
+          python3 tools/verify_signing.py
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: steps.configured.outputs.configured == 'true'
+        with:
+          name: WordMaster-signed-release
+          path: signed-output/
+          if-no-files-found: error
+      - name: Remove transient key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wordmaster-release.p12"
+  publish_apk:
+    needs: signed
+    if: needs.signed.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WordMaster-signed-release
+          path: signed
+      - name: Publish signed APK for testing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.signed.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION,,}-signed"
+          name="WordMaster-V$VERSION-signed.apk"
+          cp signed/WordMaster-release.apk "$name"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; increment versionCode rather than replacing assets."
+            exit 0
+          fi
+          gh release create "$tag" "$name" signed/certificate-sha256.txt --target "$COMMIT" --prerelease --title "WordMaster $VERSION signed APK" --notes "Release-signed APK for device testing. AdMob uses test IDs, cloud and billing disabled. AAB is in signed workflow artifacts. Not published on Google Play."
