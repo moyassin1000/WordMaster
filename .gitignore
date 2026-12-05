@@ -6,3 +6,8 @@ build/
 key.properties
 .env
 android/local.properties
+
+__pycache__/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

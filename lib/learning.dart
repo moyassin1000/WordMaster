@@ -10,6 +10,7 @@ import 'native_features.dart';
 import 'language_tools.dart';
 import 'offline_studio.dart';
 import 'collections.dart';
+import 'optional_backend.dart';
 
 class LearningHome extends StatefulWidget{
   final ProgressStore store;
@@ -64,6 +65,7 @@ class _LearningHomeState extends State<LearningHome>{
       action(Icons.translate,'ترجمة النصوص والصور','Text & image translation',()=>openTool('translate')),
       action(Icons.mic,'التدريب على النطق','Speaking practice',()=>openTool('speech')),
       action(Icons.auto_stories,'استوديو التعلم المحلي','Offline learning studio',()=>openStudio()),
+      action(Icons.psychology_outlined,'المعلم والمحتوى الإضافي','Tutor & extra content',()=>openRemote()),
       action(Icons.search,'القاموس والبحث','Dictionary',()=>go(3)),
       action(Icons.insights,'الإحصائيات والإنجازات','Progress & achievements',()=>go(4)),
       if(banner)const TestBanner(),
@@ -130,6 +132,7 @@ class _LearningHomeState extends State<LearningHome>{
   Future<void> openCollections()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>CollectionPage(store:s,onPractice:chooseDeck)));if(mounted)setState((){});}
   Future<void> localBackup()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>LocalBackupPage(store:s)));if(mounted)setState((){});NativeFeatures.updateWidget(s);}
   Future<void> openTool(String mode)async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>LanguageTools(store:s,mode:mode,speak:speak)));if(mounted)setState((){});}
+  Future<void> openRemote()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>OptionalTools(store:s,speak:speak)));if(mounted)setState((){});}
   Future<void> openStudio()async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>OfflineStudio(store:s,speak:speak)));if(mounted)setState((){});}
   Future<void> account()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>AccountPage(store:s)));if(mounted)setState((){});}
   Future<void> reminders()async{
@@ -161,9 +164,9 @@ class _LearningHomeState extends State<LearningHome>{
       ListTile(title:Text(tr('أداة الشاشة الرئيسية','Home screen widget')),subtitle:Text(tr('اضغط مطولاً على شاشة Android ثم اختر Widgets وWordMaster.','Long press your Android home screen, then select Widgets and WordMaster.'))),
       ListTile(title:Text(tr('الحساب والنسخ السحابي','Account & cloud backup')),onTap:account),
       ListTile(title:Text(tr('نسخ احتياطي محلي واستعادة','Local backup & restore')),onTap:localBackup),
-      ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. No AI service or analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
+      ListTile(title:Text(tr('الخصوصية','Privacy')),onTap:()=>showDialog<void>(context:ctx,builder:(c)=>AlertDialog(title:const Text('Privacy / الخصوصية'),content:const Text('Guest progress is stored on this device. Speech uses device TTS and optional system speech recognition, which may use the network. Image OCR and translation run through ML Kit on the device; language models require a download. Optional test ads contact Google after consent. Cloud backup is available only when configured and manually requested. Optional self-hosted AI is disabled unless configured; when enabled the submitted prompt goes to that server. No analytics is active. This is a development build.'),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('OK'))]))),
       ListTile(title:Text(tr('مسح التقدم المحلي','Erase local progress')),onTap:()async{final ok=await showDialog<bool>(context:ctx,builder:(c)=>AlertDialog(content:Text(tr('حذف التقدم والمفضلة؟','Delete local progress and favorites?')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(ok!=true||!mounted)return;setState(()=>s.restore({}));await s.save();if(ctx.mounted)refresh((){});}),
-      const ListTile(title:Text('WordMaster V1.4.0 · Build 6'),subtitle:Text('Development build • Offline learning')),
+      const ListTile(title:Text('WordMaster V1.5.0 · Build 7'),subtitle:Text('Development build • Offline learning')),
     ])))));
     if(mounted)setState((){});
   }

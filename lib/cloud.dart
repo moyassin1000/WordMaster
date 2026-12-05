@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'progress.dart';
+import 'optional_backend.dart';
 class Cloud {
   static bool enabled=false;
   static Future<void> init() async {
@@ -46,6 +47,12 @@ class _AccountPageState extends State<AccountPage>{
           TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'New password')),
           OutlinedButton(onPressed:busy?null:()=>run(()async{await client.auth.updateUser(UserAttributes(password:password.text));if(mounted)setState(()=>message='Password updated');}),child:const Text('Change password')),
           TextButton(onPressed:busy?null:()=>run(()async{if(!await confirm('Delete cloud progress? This does not delete your authentication account.'))return;await client.from('wordmaster_progress').delete().eq('user_id',user.id);if(mounted)setState(()=>message='Cloud progress deleted');}),child:const Text('Delete cloud progress')),
+          if(OptionalBackend.configured)TextButton(onPressed:busy?null:()=>run(()async{
+            if(!await confirm('Permanently delete your cloud account and its cloud data? Local guest progress remains on this device.'))return;
+            await OptionalBackend.request('/api/delete-account',auth:true,body:{'confirmation':'DELETE'});
+            try{await client.auth.signOut();}catch(_){}
+            if(mounted)setState(()=>message='Cloud account deleted. Local progress retained.');
+          }),child:const Text('Delete cloud account permanently')),
           TextButton(onPressed:busy?null:()=>run(()async{await client.auth.signOut();}),child:const Text('Sign out')),
         ],
         if(busy)const LinearProgressIndicator(),

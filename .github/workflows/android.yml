@@ -26,14 +26,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Test optional backend without services
+        run: cd backend/selfhost && python3 -m unittest -v
       - name: Build debug APK
         env:
           WM_URL: ${{ vars.WORDMASTER_SUPABASE_URL }}
           WM_KEY: ${{ vars.WORDMASTER_SUPABASE_PUBLISHABLE_KEY }}
-        run: flutter build apk --debug --dart-define=SUPABASE_URL="$WM_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$WM_KEY"
+          WM_BACKEND: ${{ vars.WORDMASTER_BACKEND_URL }}
+        run: flutter build apk --debug --dart-define=SUPABASE_URL="$WM_URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$WM_KEY" --dart-define=WORDMASTER_BACKEND_URL="$WM_BACKEND"
       - uses: actions/upload-artifact@v4
         with:
-          name: WordMaster-V1.4.0-Build6-APK
+          name: WordMaster-V1.5.0-Build7-APK
           path: build/app/outputs/flutter-apk/app-debug.apk
       - name: Build development release bundle
         run: flutter build appbundle --release
